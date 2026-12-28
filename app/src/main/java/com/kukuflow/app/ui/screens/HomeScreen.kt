@@ -1,5 +1,6 @@
 package com.kukuflow.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +40,7 @@ fun HomeScreen(
     val nextVaccine = uiState.vaccines.firstOrNull { !it.isDone }
     val profitColor = if (metrics.netProfit >= 0) EmeraldProfit else CoralLoss
     val ageProgress = (metrics.ageDays.toFloat() / batch.targetDays.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier
@@ -215,6 +218,38 @@ fun HomeScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("Switch Batch", color = TextPrimary)
                 }
+            }
+        }
+
+        // One-Tap Share Summary
+        item {
+            OutlinedButton(
+                onClick = {
+                    val summary = """
+                        📊 *KukuFlow Batch Summary*
+                        Batch: ${batch.name} (${batch.breed})
+                        Age: Day ${metrics.ageDays} of ${batch.targetDays}
+                        Live Left: ${metrics.liveRemaining} / ${metrics.initialBirds}
+                        Sold: ${metrics.totalSold} | Mortality: ${metrics.totalMortality} (${String.format("%.1f", metrics.mortalityRatePercent)}%)
+                        
+                        💰 *Financials*
+                        Cost per Bird: ${metrics.costPerLiveBird.formatNaira()}
+                        Total Spent: ${metrics.totalSpent.formatNaira()}
+                        Total Sales: ${metrics.totalSales.formatNaira()}
+                        Net Profit: ${metrics.netProfit.formatNaira()}
+                    """.trimIndent()
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, summary)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share Profit Summary"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Rounded.Share, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Share Batch Profit Summary", color = GoldAccent, fontWeight = FontWeight.SemiBold)
             }
         }
     }
