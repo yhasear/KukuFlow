@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Rooster/Broiler Comb (Warm Gold) -->
+    <path
+        android:fillColor="#F5B942"
+        android:pathData="M45,35 C45,31 49,29 52,32 C54,28 60,29 60,34 C63,32 66,35 64,39 L46,39 Z" />
+
+    <!-- Stylized Bird Head & Neck Silhouette (Warm Gold) -->
+    <path
+        android:fillColor="#F5B942"
+        android:pathData="M41,42 C41,37 47,36 53,36 C60,36 66,40 66,47 L72,49 L65,54 C64,61 59,67 52,69 L50,74 C44,72 39,67 39,59 C39,53 41,48 41,42 Z" />
+
+    <!-- Sharp Beak Cutout Accent -->
+    <path
+        android:fillColor="#FFD470"
+        android:pathData="M65,46 L73,49 L65,53 Z" />
+
+    <!-- Eye Cutout (Obsidian) -->
+    <path
+        android:fillColor="#0E1015"
+        android:pathData="M57,45m-2.3,0a2.3,2.3 0,1 1,4.6 0a2.3,2.3 0,1 1,-4.6 0" />
+
+    <!-- Subtle Wing / Growth Arc (Emerald Profit accent) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,71 L46,63 L53,67 L67,56"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#22C55E" />
+
+    <!-- Growth Arrow Head (Emerald) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M61,56 L67,56 L67,62"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#22C55E" />
+</vector>
