@@ -6,10 +6,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,17 +63,11 @@ fun KukuFlowApp(viewModel: KukuFlowViewModel = viewModel()) {
                     onNavigateToCare = { currentTab = NavTab.CARE }
                 )
                 NavTab.BATCHES -> BatchesScreen(uiState = uiState, viewModel = viewModel)
-                NavTab.CARE -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(40.dp))
-                        Spacer(Modifier.height(8.dp))
-                        Text("Care, Mortality & Vaccines", color = TextPrimary, fontWeight = FontWeight.Bold)
-                        Text("Coming right up in Phase 3", color = TextMuted, fontSize = 13.sp)
-                    }
-                }
+                NavTab.CARE -> CareScreen(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    onNavigateToBatches = { currentTab = NavTab.BATCHES }
+                )
                 NavTab.MONEY -> MoneyScreen(
                     uiState = uiState,
                     viewModel = viewModel,
