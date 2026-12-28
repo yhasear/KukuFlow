@@ -1,6 +1,5 @@
 package com.kukuflow.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kukuflow.app.data.FeedType
+import com.kukuflow.app.data.VaccineTask
 import com.kukuflow.app.ui.components.*
 import com.kukuflow.app.ui.theme.*
 import com.kukuflow.app.viewmodel.KukuFlowViewModel
@@ -40,22 +40,30 @@ fun CareScreen(
     }
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Vaccines, 1 = Mortality, 2 = Feed
+    var showAddVaccineDialog by remember { mutableStateOf(false) }
+    var vaccineToComplete by remember { mutableStateOf<VaccineTask?>(null) }
     var showMortalityDialog by remember { mutableStateOf(false) }
     var showFeedDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = ObsidianBg,
         floatingActionButton = {
-            if (selectedTab != 0) {
-                FloatingActionButton(
-                    onClick = {
-                        if (selectedTab == 1) showMortalityDialog = true else showFeedDialog = true
-                    },
-                    containerColor = if (selectedTab == 1) CoralLoss else GoldAccent,
-                    contentColor = Color(0xFF0A0B0E)
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Log")
-                }
+            FloatingActionButton(
+                onClick = {
+                    when (selectedTab) {
+                        0 -> showAddVaccineDialog = true
+                        1 -> showMortalityDialog = true
+                        else -> showFeedDialog = true
+                    }
+                },
+                containerColor = when (selectedTab) {
+                    0 -> EmeraldProfit
+                    1 -> CoralLoss
+                    else -> GoldAccent
+                },
+                contentColor = Color(0xFF0A0B0E)
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "Add")
             }
         }
     ) { innerPadding ->
@@ -127,10 +135,23 @@ fun CareScreen(
 
             when (selectedTab) {
                 0 -> {
+                    item {
+                        Text(
+                            "Tap a vaccine to mark it done & log its price, or tap + to add a new one.",
+                            color = TextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
                     items(uiState.vaccines, key = { it.id }) { task ->
                         val isDueTodayOrOverdue = !task.isDone && metrics.ageDays >= task.dayOfLife
                         ObsidianCard(
-                            modifier = Modifier.clickable { viewModel.toggleVaccine(task) },
+                            modifier = Modifier.clickable {
+                                if (task.isDone) {
+                                    viewModel.toggleVaccine(task)
+                                } else {
+                                    vaccineToComplete = task
+                                }
+                            },
                             borderColor = when {
                                 task.isDone -> EmeraldProfit.copy(alpha = 0.35f)
                                 isDueTodayOrOverdue -> GoldAccent.copy(alpha = 0.7f)
@@ -143,7 +164,13 @@ fun CareScreen(
                             ) {
                                 Checkbox(
                                     checked = task.isDone,
-                                    onCheckedChange = { viewModel.toggleVaccine(task) },
+                                    onCheckedChange = {
+                                        if (task.isDone) {
+                                            viewModel.toggleVaccine(task)
+                                        } else {
+                                            vaccineToComplete = task
+                                        }
+                                    },
                                     colors = CheckboxDefaults.colors(
                                         checkedColor = EmeraldProfit,
                                         checkmarkColor = Color(0xFF0A0B0E),
@@ -218,7 +245,7 @@ fun CareScreen(
                         item {
                             ObsidianCard {
                                 Text("No feed logs yet.", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                                Text("Tap + to record feed bags bought or used.", color = TextMuted, fontSize = 12.sp)
+                                Text("Tap + to record feed bags bought (with cost) or used.", color = TextMuted, fontSize = 12.sp)
                             }
                         }
                     } else {
@@ -262,6 +289,28 @@ fun CareScreen(
         }
     }
 
+    if (vaccineToComplete != null) {
+        CompleteVaccineDialog(
+            task = vaccineToComplete!!,
+            onDismiss = { vaccineToComplete = null },
+            onConfirm = { cost ->
+                viewModel.toggleVaccine(vaccineToComplete!!, cost)
+                vaccineToComplete = null
+            }
+        )
+    }
+
+    if (showAddVaccineDialog) {
+        AddVaccineDialog(
+            defaultDay = metrics.ageDays,
+            onDismiss = { showAddVaccineDialog = false },
+            onConfirm = { day, title, route, cost, markDone ->
+                viewModel.addCustomVaccine(day, title, route, cost, markDone)
+                showAddVaccineDialog = false
+            }
+        )
+    }
+
     if (showMortalityDialog) {
         AddMortalityDialog(
             onDismiss = { showMortalityDialog = false },
@@ -275,12 +324,124 @@ fun CareScreen(
     if (showFeedDialog) {
         AddFeedDialog(
             onDismiss = { showFeedDialog = false },
-            onConfirm = { type, added, used, note ->
-                viewModel.addFeedLog(type, added, used, note)
+            onConfirm = { type, added, used, cost, note ->
+                viewModel.addFeedLog(type, added, used, cost, note)
                 showFeedDialog = false
             }
         )
     }
+}
+
+@Composable
+private fun CompleteVaccineDialog(
+    task: VaccineTask,
+    onDismiss: () -> Unit,
+    onConfirm: (Double) -> Unit
+) {
+    var cost by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        title = { Text("Mark Vaccine Done", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Day ${task.dayOfLife}: ${task.title}", color = GoldAccent, fontWeight = FontWeight.SemiBold)
+                Text("Enter the amount spent to automatically add it to Expenses (leave blank if already paid).", color = TextMuted, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = cost,
+                    onValueChange = { cost = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Price Paid (₦) — optional") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(cost.toDoubleOrNull() ?: 0.0) },
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldProfit, contentColor = Color(0xFF0A0B0E)),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Done & Save", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
+    )
+}
+
+@Composable
+private fun AddVaccineDialog(
+    defaultDay: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, String, String, Double, Boolean) -> Unit
+) {
+    var day by remember { mutableStateOf(defaultDay.toString()) }
+    var title by remember { mutableStateOf("") }
+    var route by remember { mutableStateOf("Drinking water") }
+    var cost by remember { mutableStateOf("") }
+    var markDone by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ObsidianCard,
+        title = { Text("Add Vaccine / Med", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Vaccine / Medicine Name") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = day,
+                    onValueChange = { day = it.filter(Char::isDigit) },
+                    label = { Text("Day of Life") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = route,
+                    onValueChange = { route = it },
+                    label = { Text("Method (e.g. Drinking water)") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = cost,
+                    onValueChange = { cost = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Price Paid (₦) — auto-added to Expenses") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { markDone = !markDone }
+                ) {
+                    Checkbox(
+                        checked = markDone,
+                        onCheckedChange = { markDone = it },
+                        colors = CheckboxDefaults.colors(checkedColor = EmeraldProfit, checkmarkColor = Color(0xFF0A0B0E))
+                    )
+                    Text("Mark as already given", color = TextPrimary, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val d = day.toIntOrNull() ?: defaultDay
+                    val c = cost.toDoubleOrNull() ?: 0.0
+                    if (title.isNotBlank()) onConfirm(d, title, route, c, markDone)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldProfit, contentColor = Color(0xFF0A0B0E)),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Save", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
+    )
 }
 
 @Composable
@@ -331,11 +492,12 @@ private fun AddMortalityDialog(
 @Composable
 private fun AddFeedDialog(
     onDismiss: () -> Unit,
-    onConfirm: (FeedType, Double, Double, String) -> Unit
+    onConfirm: (FeedType, Double, Double, Double, String) -> Unit
 ) {
     var feedType by remember { mutableStateOf(FeedType.STARTER) }
     var isAddingStock by remember { mutableStateOf(true) }
     var bags by remember { mutableStateOf("1") }
+    var cost by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -372,6 +534,15 @@ private fun AddFeedDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true
                 )
+                if (isAddingStock) {
+                    OutlinedTextField(
+                        value = cost,
+                        onValueChange = { cost = it.filter { c -> c.isDigit() || c == '.' } },
+                        label = { Text("Total Cost Paid (₦) — auto-added to Expenses") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -384,11 +555,13 @@ private fun AddFeedDialog(
             Button(
                 onClick = {
                     val b = bags.toDoubleOrNull() ?: 0.0
+                    val c = if (isAddingStock) cost.toDoubleOrNull() ?: 0.0 else 0.0
                     if (b > 0) {
                         onConfirm(
                             feedType,
                             if (isAddingStock) b else 0.0,
                             if (!isAddingStock) b else 0.0,
+                            c,
                             note
                         )
                     }
