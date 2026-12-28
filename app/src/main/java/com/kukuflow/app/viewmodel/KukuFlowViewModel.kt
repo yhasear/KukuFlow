@@ -175,6 +175,29 @@ class KukuFlowViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun deleteMortality(log: MortalityLog) {
+        viewModelScope.launch { dao.deleteMortality(log) }
+    }
+
+    fun addFeedLog(feedType: FeedType, bagsAdded: Double, bagsUsed: Double, note: String) {
+        val batchId = uiState.value.selectedBatch?.id ?: return
+        viewModelScope.launch {
+            dao.insertFeedLog(
+                FeedLog(
+                    batchId = batchId,
+                    feedType = feedType,
+                    bagsAdded = bagsAdded,
+                    bagsUsed = bagsUsed,
+                    note = note.trim()
+                )
+            )
+        }
+    }
+
+    fun deleteFeedLog(log: FeedLog) {
+        viewModelScope.launch { dao.deleteFeedLog(log) }
+    }
+
     fun toggleVaccine(task: VaccineTask) {
         viewModelScope.launch {
             dao.updateVaccine(
