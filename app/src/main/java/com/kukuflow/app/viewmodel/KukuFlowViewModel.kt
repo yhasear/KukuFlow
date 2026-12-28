@@ -89,7 +89,6 @@ class KukuFlowViewModel(application: Application) : AndroidViewModel(application
                     costPerChick = costPerChick
                 )
             )
-            // Automatically log the Day-Old Chick purchase as the first expense
             if (initialCount > 0 && costPerChick > 0) {
                 dao.insertExpense(
                     Expense(
@@ -102,7 +101,6 @@ class KukuFlowViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
             }
-            // Pre-load the broiler vaccination schedule
             dao.insertVaccines(VaccineTemplates.defaultBroilerSchedule(batchId))
             _selectedBatchId.value = batchId
         }
@@ -179,7 +177,13 @@ class KukuFlowViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { dao.deleteMortality(log) }
     }
 
-    fun addFeedLog(feedType: FeedType, bagsAdded: Double, bagsUsed: Double, note: String) {
+    fun addFeedLog(
+        feedType: FeedType,
+        bagsAdded: Double,
+        bagsUsed: Double,
+        cost: Double = 0.0,
+        note: String
+    ) {
         val batchId = uiState.value.selectedBatch?.id ?: return
         viewModelScope.launch {
             dao.insertFeedLog(
@@ -191,6 +195,18 @@ class KukuFlowViewModel(application: Application) : AndroidViewModel(application
                     note = note.trim()
                 )
             )
+            // Automatically record feed purchase in Expenses
+            if (bagsAdded > 0 && cost > 0) {
+                dao.insertExpense(
+                    Expense(
+                        batchId = batchId,
+                        category = ExpenseCategory.FEED,
+                        amount = cost,
+                        quantityLabel = "$bagsAdded bag(s) ${feedType.label}",
+                        note = note.trim()
+                    )
+                )
+            }
         }
     }
 
@@ -198,14 +214,61 @@ class KukuFlowViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { dao.deleteFeedLog(log) }
     }
 
-    fun toggleVaccine(task: VaccineTask) {
+    fun addCustomVaccine(
+        dayOfLife: Int,
+        title: String,
+        route: String,
+        cost: Double = 0.0,
+        markDone: Boolean = false
+    ) {
+        val batchId = uiState.value.selectedBatch?.id ?: return
         viewModelScope.launch {
-            dao.updateVaccine(
-                task.copy(
-                    isDone = !task.isDone,
-                    completedDateMillis = if (!task.isDone) System.currentTimeMillis() else null
+            dao.insertVaccines(
+                listOf(
+                    VaccineTask(
+                        batchId = batchId,
+                        dayOfLife = dayOfLife.coerceAtLeast(1),
+                        title = title.trim(),
+                        route = route.trim().ifEmpty { "Drinking water" },
+                        isDone = markDone,
+                        completedDateMillis = if (markDone) System.currentTimeMillis() else null
+                    )
                 )
             )
+            if (cost > 0) {
+                dao.insertExpense(
+                    Expense(
+                        batchId = batchId,
+                        category = ExpenseCategory.MEDS,
+                        amount = cost,
+                        quantityLabel = "Day $dayOfLife • ${title.trim()}",
+                        note = route.trim()
+                    )
+                )
+            }
+        }
+    }
+
+    fun toggleVaccine(task: VaccineTask, cost: Double = 0.0) {
+        viewModelScope.launch {
+            val nowDone = !task.isDone
+            dao.updateVaccine(
+                task.copy(
+                    isDone = nowDone,
+                    completedDateMillis = if (nowDone) System.currentTimeMillis() else null
+                )
+            )
+            if (nowDone && cost > 0) {
+                dao.insertExpense(
+                    Expense(
+                        batchId = task.batchId,
+                        category = ExpenseCategory.MEDS,
+                        amount = cost,
+                        quantityLabel = "Day ${task.dayOfLife} • ${task.title}",
+                        note = task.route
+                    )
+                )
+            }
         }
     }
 }
